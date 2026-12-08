@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Demo Day, slide by slide</title>
+<meta name="claude:search" content="An interactive classroom lesson built from short clips of startup pitches at a demo day. Each round shows a multiple-choice question, plays a clip, takes a class vote, reveals the answer with teaching notes, and can end with a hidden-answer board where teams name what the founder did well. Navy, orange and cream slide-style screens with a one-minute timer. A pitch quiz, clip review game or survey-board game.">
+<!-- EPIC deck fonts. Offline, the page falls back to the condensed and system fonts named below. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;700;800&family=Oswald:wght@500;700&display=swap">
+<style>
+  :root {
+    --cream: #fbfaf6; --navy: #0a3f5c; --orange: #f47e47; --peach: #fde8dc; --white: #ffffff;
+    --line: #d9dde0; --dim: #55707f;
+    --head: "Oswald", "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+    --body: "Nunito Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--cream); color: var(--navy); font-family: var(--body); font-weight: 700; line-height: 1.3; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+  #app { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+
+  /* top strip */
+  .bar { display: flex; align-items: center; gap: 16px; padding: 8px 20px; }
+  .dots { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--navy); background: transparent; padding: 0; opacity: .35; }
+  .dot.gap { margin-left: 10px; }
+  .dot.seen { background: var(--navy); opacity: .5; }
+  .dot.right { background: var(--navy); opacity: 1; }
+  .dot.wrong { background: var(--orange); border-color: var(--orange); opacity: 1; }
+  .dot.cur { opacity: 1; border-color: var(--orange); box-shadow: 0 0 0 3px var(--peach); }
+  .bar-right { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  .ghost { border: 2px solid var(--line); background: var(--white); border-radius: 8px; padding: 5px 12px; font-size: 14px; color: var(--navy); white-space: nowrap; }
+  .ghost:hover { border-color: var(--navy); }
+
+  /* stage */
+  main { min-height: 0; overflow: auto; padding: clamp(8px, 1.4vw, 24px) clamp(16px, 2.6vw, 44px) clamp(12px, 1.6vw, 28px); }
+  .cols { min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(18px, 3vw, 56px); align-items: center; }
+  .eyebrow { font-family: var(--head); font-weight: 700; font-size: clamp(15px, 1.6vw, 28px); letter-spacing: .04em; text-transform: uppercase; color: var(--navy); }
+  .q { font-family: var(--head); font-weight: 700; color: var(--orange); font-size: clamp(26px, 3.4vw, 60px); line-height: 1.1; margin: 4px 0 clamp(12px, 1.6vw, 28px); text-wrap: balance; }
+  .q.small { font-size: clamp(20px, 2.3vw, 40px); }
+
+  .slidecard { background: var(--navy); color: var(--cream); border-radius: 22px; padding: clamp(20px, 3vw, 52px); }
+  .slidecard .tag { display: inline-block; font-family: var(--head); font-size: clamp(15px, 1.5vw, 26px); letter-spacing: .05em; text-transform: uppercase; background: var(--orange); color: var(--white); border-radius: 8px; padding: 2px 12px; }
+  .slidecard .name { font-family: var(--head); font-size: clamp(34px, 4.6vw, 84px); line-height: 1.05; margin-top: 12px; }
+  .slidecard .judge { font-size: clamp(20px, 2.3vw, 40px); margin-top: 8px; color: var(--peach); font-style: italic; }
+  .slidecard .co { margin-top: clamp(16px, 2.4vw, 40px); padding-top: clamp(12px, 1.6vw, 26px); border-top: 2px solid rgba(251, 250, 246, .25); }
+  .slidecard .co strong { display: block; font-family: var(--head); font-size: clamp(22px, 2.4vw, 42px); color: var(--white); }
+  .slidecard .co span { display: block; font-size: clamp(15px, 1.5vw, 26px); margin-top: 4px; }
+  .slidecard .ghost { margin-top: 18px; }
+
+  .opts { display: grid; gap: clamp(8px, 1vw, 16px); margin: 0; padding: 0; list-style: none; }
+  .opt { width: 100%; display: flex; align-items: center; gap: clamp(10px, 1.2vw, 20px); text-align: left; background: var(--white); border: 3px solid var(--line); border-radius: 16px; padding: clamp(8px, 1vw, 16px) clamp(12px, 1.4vw, 22px); font-size: clamp(17px, 1.9vw, 34px); line-height: 1.2; color: var(--navy); }
+  .opt .key { flex: none; width: 1.7em; height: 1.7em; display: grid; place-items: center; border-radius: 50%; background: var(--orange); color: var(--white); font-family: var(--head); }
+  .opt[disabled] { cursor: default; opacity: 1; }
+  .opt.pickable:hover { border-color: var(--navy); }
+  .opt.chosen { border-color: var(--orange); background: var(--peach); }
+  .opt.correct { border-color: var(--navy); background: var(--navy); color: var(--white); }
+  .opt.missed { border-color: var(--orange); }
+  .opt.faded { opacity: .45; }
+  .opt .mark { margin-left: auto; font-family: var(--head); font-size: .7em; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; color: var(--orange); }
+  .opt.correct .mark { color: var(--peach); }
+  .opts.small .opt { font-size: clamp(15px, 1.45vw, 26px); }
+  .cue { font-size: clamp(14px, 1.3vw, 22px); color: var(--dim); margin-top: clamp(10px, 1.2vw, 20px); }
+
+  .media { display: flex; align-items: center; justify-content: center; }
+  .media video, .media img { display: block; max-width: 100%; max-height: calc(100vh - 150px); width: auto; height: auto; border-radius: 16px; background: #000; }
+
+  .notes { display: grid; gap: clamp(10px, 1.2vw, 18px); }
+  .note { background: var(--white); border: 2px solid var(--line); border-left: 10px solid var(--navy); border-radius: 14px; padding: clamp(10px, 1.2vw, 20px) clamp(14px, 1.6vw, 26px); }
+  .note h3 { margin: 0 0 4px; font-family: var(--head); font-size: clamp(14px, 1.3vw, 22px); letter-spacing: .06em; text-transform: uppercase; color: var(--orange); }
+  .note p { margin: 0; font-size: clamp(16px, 1.6vw, 28px); line-height: 1.3; }
+  .sides { display: grid; gap: clamp(10px, 1.2vw, 18px); }
+  .side { background: var(--white); border: 2px solid var(--line); border-top: 10px solid var(--navy); border-radius: 14px; padding: clamp(10px, 1.2vw, 20px) clamp(14px, 1.6vw, 26px); }
+  .side h3 { margin: 0; font-family: var(--head); font-size: clamp(18px, 1.9vw, 34px); color: var(--navy); }
+  .side h3 small { font-family: var(--body); font-weight: 700; font-size: .55em; color: var(--dim); margin-left: 8px; text-transform: uppercase; letter-spacing: .06em; }
+  .side ul { margin: 6px 0 0; padding: 0; list-style: none; font-size: clamp(15px, 1.45vw, 26px); line-height: 1.3; }
+  .side li { padding-left: 1.4em; position: relative; margin-top: 4px; }
+  .side li::before { position: absolute; left: 0; font-weight: 800; }
+  .side li.pro::before { content: "+"; color: var(--navy); }
+  .side li.con::before { content: "\2212"; color: var(--orange); }
+  .talkcue { font-size: clamp(18px, 1.9vw, 34px); font-weight: 700; color: var(--navy); margin: 0; }
+  .note.try { background: var(--peach); border-color: var(--peach); border-left-color: var(--orange); }
+  .linequote { font-size: clamp(15px, 1.4vw, 24px); color: var(--dim); font-style: italic; margin: 18px 0 0; padding-left: 14px; border-left: 4px solid var(--orange); }
+
+  /* the board, styled after the EPIC feud slides */
+  .boardwrap { min-height: 100%; display: flex; flex-direction: column; justify-content: center; }
+  .boardhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+  .tagline { flex: none; font-family: var(--head); font-size: clamp(13px, 1.35vw, 24px); letter-spacing: .03em; background: var(--orange); color: var(--white); border-radius: 8px; padding: 6px 14px; transform: rotate(-2deg); max-width: 40%; }
+  .tiles { list-style: none; margin: clamp(6px, 1vw, 16px) 0 0; padding: 0; display: grid; grid-auto-flow: column; grid-template-columns: 1fr 1fr; gap: clamp(8px, 1.1vw, 18px) clamp(10px, 1.4vw, 24px); }
+  .tile { width: 100%; height: 100%; display: flex; align-items: center; gap: clamp(10px, 1.3vw, 22px); text-align: left; border: 0; border-radius: 18px; background: var(--navy); color: var(--cream); padding: clamp(10px, 1.2vw, 20px) clamp(12px, 1.4vw, 24px); font-family: var(--head); font-size: clamp(18px, 2.1vw, 38px); line-height: 1.12; min-height: clamp(64px, 6.6vw, 120px); }
+  .tile .no { flex: none; width: 1.75em; height: 1.75em; display: grid; place-items: center; border-radius: 50%; background: var(--orange); color: var(--white); }
+  .tile .txt { flex: 1; }
+  .tile .pts { flex: none; min-width: 1.9em; text-align: center; background: var(--orange); color: var(--white); border-radius: 10px; padding: .12em .3em; font-size: 1.1em; }
+  .tile.shut .pts { visibility: hidden; }
+  .tile.flip { animation: flip .35s ease; }
+  .tile.bonus { background: var(--orange); }
+  .tile.bonus .no, .tile.bonus .pts { background: var(--navy); }
+  @keyframes flip { from { transform: rotateX(80deg); opacity: .3; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .tile.flip { animation: none; } }
+  .boardfoot { display: flex; align-items: stretch; gap: clamp(10px, 1.4vw, 24px); margin-top: clamp(10px, 1.4vw, 22px); flex-wrap: wrap; }
+  .pod { display: flex; align-items: center; gap: 14px; background: var(--peach); border-radius: 14px; padding: 8px 16px 8px 8px; font-size: clamp(14px, 1.4vw, 24px); }
+  .pod b { font-family: var(--head); background: var(--navy); color: var(--cream); border-radius: 10px; padding: 6px 12px; letter-spacing: .04em; white-space: nowrap; }
+  .timer { font-family: var(--head); font-size: clamp(20px, 2.2vw, 40px); background: var(--navy); color: var(--white); border: 0; border-radius: 14px; padding: 4px 20px; min-width: 4.4em; font-variant-numeric: tabular-nums; }
+  .timer.running { background: var(--orange); }
+  .timer.done { background: var(--orange); animation: pulse .8s ease 3; }
+  @keyframes pulse { 50% { transform: scale(1.06); } }
+  #bonusText { font: inherit; color: var(--navy); padding: 7px 10px; border: 2px solid var(--navy); border-radius: 10px; width: 16em; max-width: 60vw; }
+  .boardtools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-left: auto; }
+
+  /* home, setup, end */
+  .page { max-width: 1240px; margin: 0 auto; }
+  .page h1 { font-family: var(--head); color: var(--orange); font-size: clamp(44px, 7vw, 120px); line-height: 1; margin: 6px 0 0; }
+  .page h2 { font-family: var(--head); color: var(--orange); font-size: clamp(26px, 3vw, 52px); line-height: 1.1; margin: 4px 0 12px; }
+  .lede { font-size: clamp(18px, 2vw, 32px); max-width: 34em; margin: 14px 0 0; }
+  .steps { list-style: none; padding: 0; margin: clamp(16px, 2.2vw, 36px) 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+  .steps li { background: var(--white); border: 2px solid var(--line); border-radius: 14px; padding: 12px 16px; font-size: clamp(14px, 1.3vw, 22px); }
+  .steps b { display: block; font-family: var(--head); color: var(--orange); font-size: 1.9em; line-height: 1.1; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .primary { font-family: var(--head); letter-spacing: .03em; background: var(--orange); color: var(--white); border: 0; border-radius: 12px; padding: 10px 26px; font-size: clamp(18px, 1.7vw, 30px); }
+  .primary:hover { filter: brightness(1.06); }
+  .secondary { background: var(--white); border: 2px solid var(--navy); border-radius: 12px; padding: 9px 20px; font-size: clamp(15px, 1.4vw, 24px); }
+  .secondary:hover { background: var(--peach); }
+  .credit { color: var(--dim); font-weight: 400; font-size: clamp(12px, 1vw, 16px); margin-top: clamp(18px, 2.6vw, 40px); max-width: 56em; }
+  .group { margin-top: 16px; }
+  .group h3 { margin: 0 0 6px; font-family: var(--head); font-size: 17px; letter-spacing: .05em; text-transform: uppercase; }
+  .pickrow { display: flex; align-items: center; gap: 12px; padding: 7px 12px; border: 2px solid var(--line); border-radius: 10px; margin-top: 6px; background: var(--white); font-size: 17px; cursor: pointer; }
+  .pickrow input { width: 20px; height: 20px; accent-color: var(--orange); }
+  .pickrow .len { margin-left: auto; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pickrow .rec { font-family: var(--head); font-size: 13px; letter-spacing: .05em; text-transform: uppercase; color: var(--orange); }
+  .moves { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 28px; }
+  .moves li { font-family: var(--head); font-size: clamp(18px, 1.9vw, 34px); padding: 6px 0; border-bottom: 2px solid var(--line); }
+  .moves small { display: block; font-family: var(--body); color: var(--dim); font-size: .5em; letter-spacing: .05em; text-transform: uppercase; }
+  .scorebox { display: inline-block; background: var(--navy); color: var(--cream); border-radius: 14px; padding: 10px 22px; font-size: clamp(15px, 1.4vw, 24px); margin: 6px 0 22px; }
+  .scorebox b { font-family: var(--head); color: var(--white); font-size: 1.6em; margin-left: 10px; }
+
+  /* navy footer bar, as on the EPIC decks */
+  .nav { display: flex; align-items: center; gap: 14px; padding: 8px 20px; background: var(--navy); color: var(--cream); }
+  .nav .mark { font-family: var(--head); letter-spacing: .08em; background: var(--white); color: var(--navy); border-radius: 6px; padding: 2px 10px; font-size: 15px; white-space: nowrap; }
+  .nav .hint { flex: 1; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; text-align: right; opacity: .85; }
+  .nav .primary { font-size: clamp(16px, 1.4vw, 24px); padding: 7px 22px; }
+  .nav .navbtn { background: transparent; border: 2px solid rgba(251, 250, 246, .5); color: var(--cream); border-radius: 10px; padding: 6px 14px; font-size: clamp(14px, 1.2vw, 20px); white-space: nowrap; }
+  .nav .navbtn:hover { border-color: var(--white); }
+
+  @media (max-width: 820px) {
+    .cols { grid-template-columns: 1fr; align-items: start; }
+    .steps { grid-template-columns: 1fr 1fr; }
+    .tiles { grid-auto-flow: row; grid-template-columns: 1fr; grid-template-rows: none !important; }
+    .moves { grid-template-columns: 1fr; }
+    .nav .hint, .nav .mark { display: none; }
+    .media video, .media img { max-height: 60vh; }
+    .tagline { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="bar">
+    <div class="dots" id="dots"></div>
+    <div class="bar-right">
+      <button class="ghost" data-act="home">Home</button>
+      <button class="ghost" data-act="setup">Rounds</button>
+      <button class="ghost" data-act="full">Full screen</button>
+    </div>
+  </header>
+  <main id="stage"></main>
+  <footer class="nav">
+    <span class="mark">EPIC CAMPUS</span>
+    <span class="hint" id="hint"></span>
+    <button class="navbtn" id="back" data-act="back">Back</button>
+    <button class="navbtn" id="skip" data-act="skip">Skip the board</button>
+    <button class="primary" id="next" data-act="next">Next</button>
+  </footer>
+</div>
+
+<script src="rounds.js"></script>
+<script>
+(function () {
+  "use strict";
+  var ROUNDS = window.ROUNDS || [];
+  var SLIDES = {
+    0: ["Final round", ""],
+    1: ["Cover and hook", "Why should I listen?"], 2: ["Team", "Who are you?"], 3: ["Problem", "What's wrong?"],
+    4: ["Customer validation", "Says who?"], 5: ["Solution", "So what do you do about it?"],
+    6: ["Competition", "Who else is out there?"], 7: ["Your edge", "Why you?"],
+    8: ["Timeline", "What happens next?"], 9: ["The ask", "What do you want from me?"],
+    10: ["Slide design", "Can I read it in one second?"]
+  };
+  var STEPS = ["ask", "watch", "vote", "reveal", "board"];
+  var BOARD = STEPS.length - 1;
+  var KEY = "demoDayLesson.v3";
+  var LETTERS = ["A", "B", "C", "D"];
+  var BONUS_POINTS = 10;
+  var BOARD_SECONDS = 60;
+  var POINTS = { 4: [40, 30, 20, 10], 5: [35, 25, 20, 12, 8], 6: [30, 22, 16, 12, 10, 10] };
+
+  var S = {
+    screen: "home", i: 0, step: 0,
+    enabled: ROUNDS.filter(function (r) { return r.pick; }).map(function (r) { return r.n; }),
+    votes: {}, seen: {}, open: {}, bonus: {}, forced: {}, timer: null
+  };
+
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (saved && Array.isArray(saved.enabled) && saved.enabled.length) S.enabled = saved.enabled;
+  } catch (e) { /* private mode or file access: carry on without the saved setup */ }
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify({ enabled: S.enabled })); } catch (e) { /* not fatal */ }
+  }
+  function h(s) {
+    return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
+  }
+  function list() { return ROUNDS.filter(function (r) { return S.enabled.indexOf(r.n) !== -1; }); }
+  function cur() { return list()[S.i]; }
+  function isTheme(r) { return r.kind === "theme"; }
+  function isTalk(r) { return !!r.talk; }
+  function slideTag(n) { return n === 0 ? "Final round" : n === 10 ? "Every slide" : "Slide " + n; }
+  function hasBoard(r) { return !r.noboard || S.forced[r.n]; }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function points(r) { return POINTS[r.board.length] || POINTS[4]; }
+  function clock(secs) { return Math.floor(secs / 60) + ":" + pad(secs % 60); }
+  var stage = document.getElementById("stage");
+
+  /* ---------- screens ---------- */
+  function home() {
+    var rs = list();
+    var video = rs.reduce(function (t, r) { return t + r.secs; }, 0) / 60;
+    var boards = rs.filter(function (r) { return !r.noboard; }).length;
+    var total = Math.round(video + (rs.length - 1) * 2 + boards * 2);
+    return '<div class="page">' +
+      '<div class="eyebrow">Techstars Boulder Demo Day &middot; December 7, 2026</div>' +
+      '<h1>Demo Day, slide by slide</h1>' +
+      '<p class="lede">Real founders on a real stage, with a few minutes each. We watch short clips of their pitches and borrow what worked for our own nine slides.</p>' +
+      '<ol class="steps">' +
+      '<li><b>01</b>Read the question</li><li><b>02</b>Watch the clip</li><li><b>03</b>Vote as a class</li>' +
+      '<li><b>04</b>See the answer</li><li><b>05</b>The board: what did the founder do well?</li></ol>' +
+      '<div class="row"><button class="primary" data-act="start">START ' + rs.length + ' ROUNDS</button>' +
+      '<button class="secondary" data-act="setup">Choose rounds</button>' +
+      '<span class="cue" style="margin:0">' + Math.round(video) + ' min of video, ' + boards + ' boards. About ' + total + ' min in class.</span></div>' +
+      '<p class="credit">Clips filmed from the audience at the Boulder Theater. The companies are from the Fall 2026 Techstars Boulder class: ' +
+      'COUNSELMEDS, Navi, OBSIDIA Semiconductor, Patrol 6, Shepherd Space Systems and tasteit. ' +
+      'Made for Intro to Entrepreneurship at EPIC Campus, Littleton Public Schools, for classroom use.</p></div>';
+  }
+
+  function setup() {
+    var picks = ROUNDS.filter(function (r) { return r.pick; }).length;
+    var out = '<div class="page"><h2>Choose rounds</h2>' +
+      '<div class="row"><button class="secondary" data-act="preset" data-v="picks">30-minute version (' + picks + ')</button>' +
+      '<button class="secondary" data-act="preset" data-v="all">All (' + ROUNDS.length + ')</button>' +
+      '<button class="ghost" data-act="reset">Clear answers</button></div>';
+    var last = -1;
+    ROUNDS.forEach(function (r) {
+      if (r.slide !== last) {
+        if (last !== -1) out += "</div>";
+        out += '<div class="group"><h3>' + (r.slide ? slideTag(r.slide) + " &middot; " : "") + h(SLIDES[r.slide][0]) + "</h3>";
+        last = r.slide;
+      }
+      out += '<label class="pickrow"><input type="checkbox" data-n="' + r.n + '"' + (S.enabled.indexOf(r.n) !== -1 ? " checked" : "") + ">" +
+        "<span>" + h(r.company) + " &middot; " + h(r.label) + "</span>" +
+        (r.pick ? '<span class="rec">30 min</span>' : "") + (r.noboard ? "" : '<span class="rec">Board</span>') + (isTalk(r) ? '<span class="rec">Table talk</span>' : "") +
+        '<span class="len">' + (isTheme(r) ? "board only" : r.kind === "photo" ? "photo" : r.secs + " sec") + "</span></label>";
+    });
+    out += '</div><div class="row" style="margin-top:22px"><button class="primary" data-act="start">START ' + list().length + " ROUNDS</button></div></div>";
+    return out;
+  }
+
+  function slideCard(r, extra) {
+    return '<div class="slidecard"><span class="tag">' + slideTag(r.slide) + '</span>' +
+      '<div class="name">' + h(SLIDES[r.slide][0]) + "</div>" +
+      '<div class="judge">&ldquo;' + h(SLIDES[r.slide][1]) + '&rdquo;</div>' +
+      '<div class="co"><strong>' + h(r.company) + "</strong><span>" + h(r.about) + "</span></div>" + (extra || "") + "</div>";
+  }
+
+  function options(r, mode) {
+    var vote = S.votes[r.n];
+    var out = '<ul class="opts' + (mode === "watch" ? " small" : "") + '">';
+    r.opts.forEach(function (o, k) {
+      var cls = "opt", mark = "", attrs = " disabled";
+      if (mode === "vote") {
+        cls += " pickable" + (vote === k ? " chosen" : "");
+        attrs = ' data-act="vote" data-v="' + k + '"';
+      } else if (mode === "reveal") {
+        if (k === r.a) { cls += " correct"; mark = '<span class="mark">Answer</span>'; }
+        else if (vote === k) { cls += " missed"; mark = '<span class="mark">Class pick</span>'; }
+        else cls += " faded";
+      }
+      out += '<li><button class="' + cls + '"' + attrs + '><span class="key">' + LETTERS[k] + "</span><span>" + h(o) + "</span>" + mark + "</button></li>";
+    });
+    return out + "</ul>";
+  }
+
+  function media(r) {
+    if (r.kind === "photo") return '<div class="media"><img src="media/' + pad(r.n) + '.jpg" alt="Photo of the ' + h(r.company) + ' slide"></div>';
+    return '<div class="media"><video id="clip" src="media/' + pad(r.n) + '.mp4" controls playsinline preload="auto"></video></div>';
+  }
+
+  function roundLabel() { return "Round " + (S.i + 1) + " of " + list().length; }
+
+  function play() {
+    var r = cur(), step = STEPS[S.step];
+    var count = '<div class="eyebrow">' + roundLabel() + " &middot; " + h(r.company) + "</div>";
+    if (isTalk(r)) return talk(r, step, count);
+    if (step === "ask") {
+      return '<div class="cols">' + slideCard(r) + "<div>" + count + '<div class="q">' + h(r.q) + "</div>" + options(r, "ask") +
+        '<p class="cue">Read it first. Watch for the answer.</p></div></div>';
+    }
+    if (step === "watch") {
+      return '<div class="cols">' + media(r) + '<div><div class="eyebrow">Watch for this</div><div class="q small">' + h(r.q) + "</div>" + options(r, "watch") + "</div></div>";
+    }
+    if (step === "vote") {
+      return '<div class="cols">' + slideCard(r, '<button class="ghost" data-act="replay">Replay the clip</button>') +
+        "<div>" + count + '<div class="q">' + h(r.q) + "</div>" + options(r, "vote") +
+        '<p class="cue">Hands up for each answer. Click the one the class picks, or press A to D.</p></div></div>';
+    }
+    if (step === "reveal") {
+      return '<div class="cols"><div>' + count + '<div class="q small">' + h(r.q) + "</div>" + options(r, "reveal") +
+        '<p class="linequote">&ldquo;' + h(r.line) + '&rdquo;</p></div>' +
+        '<div class="notes"><div class="note"><h3>Why</h3><p>' + h(r.why) + "</p></div>" +
+        '<div class="note"><h3>What worked</h3><p>' + h(r.well) + "</p></div>" +
+        '<div class="note try"><h3>Your turn</h3><p>' + h(r.tryit) + "</p></div></div></div>";
+    }
+    return board(r);
+  }
+
+  // A table-talk round has no right answer: question, the slide, then both sides.
+  function talk(r, step, count) {
+    if (step === "ask") {
+      return '<div class="cols">' + slideCard(r) + '<div><div class="eyebrow">' + roundLabel() + ' &middot; Table talk</div><div class="q">' + h(r.q) + "</div>" +
+        '<p class="talkcue">' + h(r.talk.prompt) + '</p><p class="cue">Look at the slide first.</p></div></div>';
+    }
+    if (step === "watch") {
+      return '<div class="cols">' + media(r) + '<div><div class="eyebrow">Table talk</div><div class="q small">' + h(r.q) + "</div>" +
+        '<p class="talkcue">' + h(r.talk.prompt) + "</p></div></div>";
+    }
+    var sides = "";
+    r.talk.sides.forEach(function (side) {
+      sides += '<div class="side"><h3>' + h(side.name) + "<small>" + h(side.sub) + "</small></h3><ul>" +
+        side.pros.map(function (t) { return '<li class="pro">' + h(t) + "</li>"; }).join("") +
+        side.cons.map(function (t) { return '<li class="con">' + h(t) + "</li>"; }).join("") + "</ul></div>";
+    });
+    return '<div class="cols"><div>' + count + '<div class="q small">' + h(r.q) + '</div><div class="sides">' + sides + "</div></div>" +
+      '<div class="notes"><div class="note"><h3>What worked here</h3><p>' + h(r.well) + "</p></div>" +
+      '<div class="note try"><h3>Your turn</h3><p>' + h(r.tryit) + "</p></div></div></div>";
+  }
+
+  function timerText() {
+    if (!S.timer) return clock(BOARD_SECONDS);
+    var left = Math.max(0, Math.ceil((S.timer.end - Date.now()) / 1000));
+    return left ? clock(left) : "TIME";
+  }
+
+  function board(r) {
+    var pts = points(r), open = S.open[r.n] || {}, extra = S.bonus[r.n] || [];
+    var rows = Math.ceil(r.board.length / 2);
+    var left = r.board.filter(function (_, k) { return !(k in open); }).length;
+    var out = '<div class="boardwrap"><div class="boardhead"><div><div class="eyebrow">' + roundLabel() + " &middot; " +
+      (left ? h(r.company) : "Top answers") + '</div><div class="q">' + h(r.boardq || "Name something this founder did well.") + "</div></div>" +
+      (r.tagline && !left ? '<div class="tagline">' + h(r.tagline) + "</div>" : "") + "</div>" +
+      '<ol class="tiles" style="grid-template-rows: repeat(' + rows + ', auto)">';
+    r.board.forEach(function (text, k) {
+      var isOpen = k in open;
+      out += '<li><button class="tile ' + (isOpen ? "open" : "shut") + (S.just === k ? " flip" : "") + '" data-act="tile" data-v="' + k + '" aria-label="' +
+        (isOpen ? h(text) : "Hidden answer " + (k + 1)) + '"><span class="no">' + (k + 1) + '</span><span class="txt">' + (isOpen ? h(text) : "") +
+        '</span><span class="pts">' + pts[k] + "</span></button></li>";
+    });
+    out += "</ol>";
+    if (extra.length) {
+      out += '<ol class="tiles">';
+      extra.forEach(function (text) {
+        out += '<li><div class="tile open bonus"><span class="no">+</span><span class="txt">' + h(text) + '</span><span class="pts">' + BONUS_POINTS + "</span></div></li>";
+      });
+      out += "</ol>";
+    }
+    out += '<div class="boardfoot"><button class="timer' + (S.timer ? " running" : "") + '" id="timer" data-act="timer" title="Start or reset the one-minute timer">' + timerText() + "</button>" +
+      '<div class="pod"><b>YOUR TEAM</b><span>Agree on ONE answer. Write it on your whiteboard. Boards up at TIME.</span></div>' +
+      '<div class="boardtools">' + (left ? '<button class="secondary" data-act="showall">Show top answers</button>' : "") +
+      (S.adding ? '<form class="row" id="bonusForm"><input id="bonusText" maxlength="70" placeholder="What did the team notice?" aria-label="Good answer to add"><button class="secondary" type="submit">Add</button></form>' : '<button class="ghost" data-act="bonus">+ Add a good answer</button>') +
+      (isTheme(r) ? "" : '<button class="ghost" data-act="replay">Replay the clip</button>') + "</div></div></div>";
+    return out;
+  }
+
+  function end() {
+    var rs = list(), right = 0, voted = 0;
+    rs.forEach(function (r) { if (r.n in S.votes) { voted++; if (S.votes[r.n] === r.a) right++; } });
+    var out = '<div class="page"><div class="eyebrow">Add up your points</div><h2>Pick one move and use it in your own pitch.</h2>' +
+      '<div class="scorebox">Class votes<b>' + right + " of " + voted + "</b></div>" +
+      '<ul class="moves">';
+    rs.forEach(function (r) {
+      out += "<li><small>" + (r.slide ? slideTag(r.slide) + " &middot; " + h(SLIDES[r.slide][0]) + " &middot; " : "") + h(r.company) + "</small>" + h(r.move) + "</li>";
+    });
+    return out + "</ul></div>";
+  }
+
+  /* ---------- chrome ---------- */
+  function chrome() {
+    var rs = list(), dots = "", last = -1;
+    if (S.screen === "play" || S.screen === "end") {
+      rs.forEach(function (r, k) {
+        var cls = "dot";
+        if (r.slide !== last && last !== -1) cls += " gap";
+        last = r.slide;
+        if (r.n in S.votes && S.seen[r.n]) cls += S.votes[r.n] === r.a ? " right" : " wrong";
+        else if (S.seen[r.n]) cls += " seen";
+        if (S.screen === "play" && k === S.i) cls += " cur";
+        dots += '<button class="' + cls + '" data-act="jump" data-v="' + k + '" title="' + h(SLIDES[r.slide][0]) + ": " + h(r.company) + '" aria-label="Round ' + (k + 1) + '"></button>';
+      });
+    }
+    document.getElementById("dots").innerHTML = dots;
+
+    var next = document.getElementById("next"), back = document.getElementById("back"), skip = document.getElementById("skip"), hint = document.getElementById("hint");
+    back.style.display = S.screen === "home" ? "none" : "";
+    next.style.display = S.screen === "end" ? "none" : "";
+    var onReveal = S.screen === "play" && STEPS[S.step] === "reveal";
+    skip.style.display = onReveal ? "" : "none";
+    if (onReveal) {
+      skip.textContent = hasBoard(cur()) ? "Skip the board" : "Open the board";
+      skip.setAttribute("data-act", hasBoard(cur()) ? "skip" : "board");
+    }
+    hint.textContent = "Demo Day, slide by slide  ·  Techstars Boulder";
+    if (S.screen === "play") {
+      var lastRound = S.i === rs.length - 1, r = cur();
+      next.textContent = ["PLAY THE CLIP", "ASK AGAIN", "SHOW THE ANSWER", "OPEN THE BOARD", lastRound ? "FINISH" : "NEXT ROUND"][S.step];
+      if (STEPS[S.step] === "ask" && r.kind === "photo") next.textContent = "SHOW THE SLIDE";
+      if (STEPS[S.step] === "watch" && isTalk(r)) next.textContent = "COMPARE THE TWO";
+      if (STEPS[S.step] === "reveal" && !hasBoard(r)) next.textContent = lastRound ? "FINISH" : "NEXT ROUND";
+    } else next.textContent = "START";
+  }
+
+  function stopTimer() { if (S.timer) { clearInterval(S.timer.id); S.timer = null; } }
+
+  function render() {
+    if (!(S.screen === "play" && S.step === BOARD)) { stopTimer(); S.adding = false; }
+    stage.innerHTML = S.screen === "home" ? home() : S.screen === "setup" ? setup() : S.screen === "end" ? end() : play();
+    stage.scrollTop = 0;
+    chrome();
+    var clip = document.getElementById("clip");
+    if (clip) {
+      clip.addEventListener("ended", function () { if (S.screen === "play" && STEPS[S.step] === "watch") go(1); });
+      var started = clip.play();
+      if (started && started.catch) started.catch(function () { /* autoplay blocked: the controls are there */ });
+    }
+  }
+
+  /* ---------- moves ---------- */
+  function enter() { if (isTheme(cur())) S.step = BOARD; }
+  function start() {
+    if (!list().length) S.enabled = ROUNDS.filter(function (r) { return r.pick; }).map(function (r) { return r.n; });
+    S.i = Math.min(S.i, list().length - 1); S.step = 0; S.screen = "play"; enter(); save(); render();
+  }
+  function nextRound() {
+    stopTimer();
+    if (S.i < list().length - 1) { S.i++; S.step = 0; enter(); } else S.screen = "end";
+  }
+  function go(d) {
+    if (S.screen === "home" || S.screen === "setup") { if (d > 0) start(); else { S.screen = "home"; render(); } return; }
+    if (S.screen === "end") { if (d < 0) { S.screen = "play"; S.step = hasBoard(cur()) ? BOARD : BOARD - 1; render(); } return; }
+    var r = cur();
+    if (d > 0) {
+      if (S.step >= STEPS.indexOf("vote")) S.seen[r.n] = true;
+      if (S.step < BOARD - 1 || (S.step === BOARD - 1 && hasBoard(r))) S.step++; else nextRound();
+      if (S.screen === "play" && isTalk(cur()) && STEPS[S.step] === "vote") S.step++;
+    } else if (S.step > 0 && !isTheme(r)) { S.step--; if (isTalk(r) && STEPS[S.step] === "vote") S.step--; }
+    else if (S.i > 0) { S.i--; S.step = hasBoard(cur()) ? BOARD : BOARD - 1; }
+    else S.screen = "home";
+    render();
+  }
+  function tile(k) {
+    var r = cur(), open = S.open[r.n] = S.open[r.n] || {};
+    if (k in open) delete open[k]; else { open[k] = 1; S.just = k; }
+    render();
+    S.just = null;
+  }
+  function timer() {
+    var running = !!S.timer;
+    stopTimer();
+    if (!running) {
+      S.timer = { end: Date.now() + BOARD_SECONDS * 1000, id: setInterval(function () {
+        var el = document.getElementById("timer");
+        if (!el || !S.timer) return;
+        el.textContent = timerText();
+        if (Date.now() >= S.timer.end) { clearInterval(S.timer.id); el.className = "timer done"; }
+      }, 250) };
+    }
+    render();
+  }
+  function act(name, v) {
+    var r = S.screen === "play" ? cur() : null;
+    if (name === "next") go(1);
+    else if (name === "back") go(-1);
+    else if (name === "home") { S.screen = "home"; render(); }
+    else if (name === "setup") { S.screen = "setup"; render(); }
+    else if (name === "start") start();
+    else if (name === "full") { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) { var asked = document.documentElement.requestFullscreen(); if (asked && asked.catch) asked.catch(function () { /* not allowed here */ }); } }
+    else if (name === "jump") { stopTimer(); S.i = +v; S.step = 0; S.screen = "play"; enter(); render(); }
+    else if (name === "preset") {
+      if (v === "all") S.enabled = ROUNDS.map(function (x) { return x.n; });
+      else S.enabled = ROUNDS.filter(function (x) { return x.pick; }).map(function (x) { return x.n; });
+      S.i = 0; save(); render();
+    }
+    else if (name === "reset") { S.votes = {}; S.seen = {}; S.open = {}; S.bonus = {}; S.i = 0; S.step = 0; render(); }
+    else if (!r) return;
+    else if (name === "vote") { S.votes[r.n] = +v; render(); }
+    else if (name === "board") { S.forced[r.n] = true; S.step = BOARD; render(); }
+    else if (name === "skip") { S.seen[r.n] = true; nextRound(); render(); }
+    else if (name === "replay" && !isTheme(r)) { S.step = STEPS.indexOf("watch"); render(); }
+    else if (name === "tile") tile(+v);
+    else if (name === "timer") timer();
+    else if (name === "showall") { var open = S.open[r.n] = S.open[r.n] || {}; r.board.forEach(function (_, k) { open[k] = 1; }); render(); }
+    else if (name === "bonus") { S.adding = true; render(); var box = document.getElementById("bonusText"); if (box) box.focus(); }
+  }
+
+  document.addEventListener("click", function (e) {
+    var el = e.target.closest("[data-act]");
+    if (el) act(el.getAttribute("data-act"), el.getAttribute("data-v"));
+  });
+  document.addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (e.target.id !== "bonusForm" || S.screen !== "play") return;
+    var text = document.getElementById("bonusText").value.trim(), r = cur();
+    if (text) (S.bonus[r.n] = S.bonus[r.n] || []).push(text.slice(0, 70));
+    S.adding = false; render();
+  });
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (!t.matches("input[data-n]")) return;
+    var n = +t.getAttribute("data-n"), at = S.enabled.indexOf(n);
+    if (t.checked && at === -1) S.enabled.push(n); else if (!t.checked && at !== -1) S.enabled.splice(at, 1);
+    S.enabled.sort(function (a, b) { return a - b; }); S.i = 0; save(); render();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.target.matches("input, textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
+    var k = e.key, step = S.screen === "play" ? STEPS[S.step] : "";
+    if (k === "ArrowRight" || k === "PageDown" || k === "Enter") { e.preventDefault(); go(1); }
+    else if (k === "ArrowLeft" || k === "PageUp") { e.preventDefault(); go(-1); }
+    else if (k === " ") {
+      e.preventDefault();
+      var clip = document.getElementById("clip");
+      if (clip) { if (clip.paused) clip.play(); else clip.pause(); } else go(1);
+    }
+    else if (k === "f" || k === "F") act("full");
+    else if ((k === "r" || k === "R") && S.screen === "play") act("replay");
+    else if ((k === "s" || k === "S") && step === "reveal") act("skip");
+    else if (step === "vote" && /^[a-d1-4]$/i.test(k)) { var idx = /\d/.test(k) ? +k - 1 : k.toLowerCase().charCodeAt(0) - 97; if (idx < cur().opts.length) act("vote", idx); }
+    else if (step === "board" && /^[1-6]$/.test(k) && +k <= cur().board.length) tile(+k - 1);
+    else if (step === "board" && (k === "t" || k === "T")) timer();
+  });
+
+  // Preview links, e.g. index.html#r=1&s=board&v=2&open=0,3 (round, step, class vote, open tiles).
+  var link = location.hash, m = /[#&]r=(\d+)/.exec(link);
+  if (m) {
+    var sm = /[#&]s=(\w+)/.exec(link), vm = /[#&]v=(\d)/.exec(link), om = /[#&]open=([\d,]+)/.exec(link);
+    S.screen = "play"; S.i = Math.max(1, Math.min(list().length, +m[1])) - 1;
+    S.step = sm ? Math.max(0, STEPS.indexOf(sm[1])) : 0; enter();
+    if (isTalk(cur()) && STEPS[S.step] === "vote") S.step++;
+    if (vm) S.votes[cur().n] = +vm[1];
+    if (om) { S.open[cur().n] = {}; om[1].split(",").forEach(function (k) { S.open[cur().n][+k] = 1; }); }
+  }
+  render();
+})();
+</script>
+</body>
+</html>
